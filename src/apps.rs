@@ -1,9 +1,9 @@
 //! Les applis de la suite : dépôt GitHub, asset .exe de la release, démarrage avec Windows.
 
 /// Nom de la suite (dossier d'installation, menu Démarrer, registre, fenêtre) : un renommage = ces deux lignes.
-pub const SUITE: &str = "Suite";
+pub const SUITE: &str = "Copper";
 /// Dépôt GitHub de la suite (`Desarrh/<SUITE_REPO>`).
-pub const SUITE_REPO: &str = "suite";
+pub const SUITE_REPO: &str = "copper";
 
 /// Installateur publié et copié dans le dossier : `<SUITE>-setup.exe`.
 pub fn setup_name() -> String {
@@ -12,7 +12,7 @@ pub fn setup_name() -> String {
 
 /// Noms affichés : champ `name` de la table ci-dessous (un seul endroit).
 pub struct App {
-    /// Dossier d'installation et nom du raccourci : `Programs\Suite\<dir>\`.
+    /// Dossier d'installation et nom du raccourci : `Programs\<SUITE>\<dir>\`.
     pub dir: &'static str,
     pub name: &'static str,
     /// `Desarrh/<repo>`

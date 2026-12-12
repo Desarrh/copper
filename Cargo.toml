@@ -1,8 +1,8 @@
 [package]
-name = "suite"
+name = "copper"
 version = "0.1.0"
 edition = "2024"
-description = "Installs and updates the Desarrh Windows apps"
+description = "Copper: installs and updates the Desarrh Windows apps"
 license = "GPL-3.0-or-later"
 
 [dependencies]

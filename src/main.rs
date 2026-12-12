@@ -1,11 +1,11 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-//! Suite : installe et met à jour les applis Desarrh, par utilisateur, sans droits admin.
+//! Copper : installe et met à jour les applis Desarrh, par utilisateur, sans droits admin.
 //!
 //! - sans argument : fenêtre (une case par appli, Installer) ; relancé = mise à jour ;
 //! - `--uninstall` : désinstallation (inscrite dans « Applications installées »), `--quiet` sans fenêtre ;
 //! - `--auto` : installe ou met à jour toutes les applis, sans fenêtre ;
-//! - tests : `SUITE_SANDBOX=<dossier>` (fichiers et registre à part), `SUITE_CAPTURE=<png>` avec
+//! - tests : `COPPER_SANDBOX=<dossier>` (fichiers et registre à part), `COPPER_CAPTURE=<png>` avec
 //!   `SOCLE_TEST=1` (fenêtre invisible capturée puis fermée).
 
 mod app;
@@ -60,7 +60,7 @@ impl Runner {
             gfx.renderer.render(&mut target, &prims, &out.textures_delta, out.pixels_per_point);
         }
         let _ = buf.present();
-        if let Some(f) = std::env::var_os("SUITE_CAPTURE").filter(|_| socle::testmode::enabled() && ui.ready()) {
+        if let Some(f) = std::env::var_os("COPPER_CAPTURE").filter(|_| socle::testmode::enabled() && ui.ready()) {
             self.frames += 1;
             if self.frames > 3 {
                 capture(&gfx.window, std::path::Path::new(&f));
@@ -220,7 +220,7 @@ fn main() {
     if socle::testmode::enabled() {
         socle::testmode::low_priority();
     }
-    if let Ok(l) = std::env::var("SUITE_LANG") {
+    if let Ok(l) = std::env::var("COPPER_LANG") {
         socle::i18n::set(&l);
     }
     let pl = Arc::new(install::places());

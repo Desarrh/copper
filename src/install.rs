@@ -1,6 +1,6 @@
 //! Téléchargement, vérification, installation par utilisateur, raccourcis, registre.
 //!
-//! Tout va dans `%LOCALAPPDATA%\Programs\Suite\<App>\` (sans droits admin). `SUITE_SANDBOX=<dossier>`
+//! Tout va dans `%LOCALAPPDATA%\Programs\Suite\<App>\` (sans droits admin). `COPPER_SANDBOX=<dossier>`
 //! redirige tout pour les tests : fichiers sous `<dossier>`, registre sous `HKCU\Software\SuiteSandbox`.
 
 use crate::apps::{App, SUITE, SUITE_REPO, setup_name};
@@ -18,7 +18,7 @@ pub struct Places {
 }
 
 pub fn places() -> Places {
-    if let Some(sb) = std::env::var_os("SUITE_SANDBOX").map(PathBuf::from) {
+    if let Some(sb) = std::env::var_os("COPPER_SANDBOX").map(PathBuf::from) {
         return Places {
             root: sb.join("Programs").join(SUITE),
             menu: sb.join("Menu").join(SUITE),
@@ -62,7 +62,7 @@ const NO_WINDOW: u32 = 0x0800_0000;
 fn curl() -> Command {
     let root = std::env::var_os("SystemRoot").map(PathBuf::from).unwrap_or_else(|| PathBuf::from(r"C:\Windows"));
     let mut c = Command::new(root.join("System32").join("curl.exe"));
-    c.args(["--proto", "=https", "--proto-redir", "=https", "-sL", "--fail", "-H", "User-Agent: suite-setup"]);
+    c.args(["--proto", "=https", "--proto-redir", "=https", "-sL", "--fail", "-H", "User-Agent: copper-setup"]);
     use std::os::windows::process::CommandExt;
     c.creation_flags(NO_WINDOW);
     c

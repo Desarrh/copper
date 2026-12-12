@@ -5,10 +5,10 @@ fn main() {
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows") {
         let mut res = winresource::WindowsResource::new();
         res.set_icon("assets/icon.ico")
-            .set("FileDescription", "Suite")
-            .set("ProductName", "Suite")
-            .set("InternalName", "suite")
-            .set("OriginalFilename", "Suite-setup.exe")
+            .set("FileDescription", "Copper")
+            .set("ProductName", "Copper")
+            .set("InternalName", "copper")
+            .set("OriginalFilename", "Copper-setup.exe")
             .set("CompanyName", "Desarrh")
             .set("LegalCopyright", "")
             .set_manifest(
