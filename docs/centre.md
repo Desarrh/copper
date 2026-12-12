@@ -1,8 +1,8 @@
 # <img src="img/icon-centre.png" width="64"> Control
 
-One Windows app for the PC's hardware settings: screen dimming, per-app volume, microphone mute, a gaming overlay, display modes, power plans and RGB lighting. It replaces the old Pénombre, Mixeur and HUD apps, and keeps their command lines working through small relay executables (`Penombre.exe`, `Mixeur.exe`, `Hud.exe`). (The exe and the repository are still called `Centre.exe` / `centre`.)
+One Windows app for the PC's hardware settings: screen dimming, per-app volume, microphone mute, a gaming overlay, display modes, power plans and RGB lighting. It replaces the old Pénombre, Mixeur and HUD apps, and keeps their command lines working through small relay executables (`Penombre.exe`, `Mixeur.exe`, `Hud.exe`).
 
-**[Download Centre.exe](https://github.com/Desarrh/centre/releases/latest/download/Centre.exe)** (portable, no admin rights) | [Repository](https://github.com/Desarrh/centre)
+**[Download Control.exe](https://github.com/Desarrh/control/releases/latest/download/Control.exe)** (portable, no admin rights) | [Repository](https://github.com/Desarrh/control)
 
 ## Features
 

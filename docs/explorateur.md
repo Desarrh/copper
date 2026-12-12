@@ -1,8 +1,8 @@
 # <img src="img/icon-explorateur.png" width="64"> Files
 
-Fast, light file explorer for Windows, built to sit next to AI coding agents: files that change on disk update live. (The exe and repo are still called `Explorateur.exe` / `explorateur`; the window title reads "Explorateur".)
+Fast, light file explorer for Windows, built to sit next to AI coding agents: files that change on disk update live.
 
-[Download Explorateur.exe](https://github.com/Desarrh/explorateur/releases/latest/download/Explorateur.exe) · [Repository](https://github.com/Desarrh/explorateur)
+[Download Files.exe](https://github.com/Desarrh/files/releases/latest/download/Files.exe) · [Repository](https://github.com/Desarrh/files)
 
 ## Features
 

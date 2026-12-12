@@ -1,8 +1,8 @@
 # <img src="img/icon-lecteur.png" width="64"> Viewer
 
-Small universal file viewer, editor and converter for Windows. (The exe and repo are still called `lecteur-universel.exe` / `lecteur-universel`.)
+Small universal file viewer, editor and converter for Windows.
 
-[Download lecteur-universel.exe](https://github.com/Desarrh/lecteur-universel/releases/latest/download/lecteur-universel.exe) · [Repository](https://github.com/Desarrh/lecteur-universel)
+[Download Viewer.exe](https://github.com/Desarrh/viewer/releases/latest/download/Viewer.exe) · [Repository](https://github.com/Desarrh/viewer)
 
 ## Features
 

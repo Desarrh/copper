@@ -13,17 +13,17 @@ Small native Windows apps in Rust. One portable `.exe` each, no admin rights, ~0
 
 | | App | What it does | Size | Download |
 |---|---|---|---|---|
-| <img src="docs/img/icon-centre.png" width="32"> | [**Control**](docs/centre.md) | PC settings in one tray panel: screen, sound, mic, LEDs, HUD | 11.2 MB | [Centre.exe](https://github.com/Desarrh/centre/releases/latest/download/Centre.exe) |
-| <img src="docs/img/icon-explorateur.png" width="32"> | [**Files**](docs/explorateur.md) | File explorer with live updates | 19.0 MB | [Explorateur.exe](https://github.com/Desarrh/explorateur/releases/latest/download/Explorateur.exe) |
-| <img src="docs/img/icon-lanceur.png" width="32"> | [**Launcher**](docs/lanceur.md) | Alt+Space launcher: apps, files, maths | 9.1 MB | [Lanceur.exe](https://github.com/Desarrh/lanceur/releases/latest/download/Lanceur.exe) |
-| <img src="docs/img/icon-memoire.png" width="32"> | [**Clip**](docs/memoire.md) | Clipboard history, screenshots, OCR | 10.7 MB | [Memoire.exe](https://github.com/Desarrh/memoire/releases/latest/download/Memoire.exe) |
-| <img src="docs/img/icon-bilan.png" width="32"> | [**Recap**](docs/bilan.md) | Your week on one page: sport, gaming, dev | 8.3 MB | [Bilan.exe](https://github.com/Desarrh/bilan/releases/latest/download/Bilan.exe) |
-| <img src="docs/img/icon-taches.png" width="32"> | [**Tasks**](docs/taches.md) | To-do list with natural input and pomodoro | 10.4 MB | [Taches.exe](https://github.com/Desarrh/taches/releases/latest/download/Taches.exe) |
-| <img src="docs/img/icon-vigie.png" width="32"> | [**Lookout**](docs/vigie.md) | Task manager that hunts wasted RAM | 11.6 MB | [Vigie.exe](https://github.com/Desarrh/vigie/releases/latest/download/Vigie.exe) |
-| <img src="docs/img/icon-lecteur.png" width="32"> | [**Viewer**](docs/lecteur.md) | Opens and converts images, audio, video, PDF, Word, text | 17.2 MB | [lecteur-universel.exe](https://github.com/Desarrh/lecteur-universel/releases/latest/download/lecteur-universel.exe) |
+| <img src="docs/img/icon-centre.png" width="32"> | [**Control**](docs/centre.md) | PC settings in one tray panel: screen, sound, mic, LEDs, HUD | 11.2 MB | [Control.exe](https://github.com/Desarrh/control/releases/latest/download/Control.exe) |
+| <img src="docs/img/icon-explorateur.png" width="32"> | [**Files**](docs/explorateur.md) | File explorer with live updates | 19.0 MB | [Files.exe](https://github.com/Desarrh/files/releases/latest/download/Files.exe) |
+| <img src="docs/img/icon-lanceur.png" width="32"> | [**Launcher**](docs/lanceur.md) | Alt+Space launcher: apps, files, maths | 9.1 MB | [Launcher.exe](https://github.com/Desarrh/launcher/releases/latest/download/Launcher.exe) |
+| <img src="docs/img/icon-memoire.png" width="32"> | [**Clip**](docs/memoire.md) | Clipboard history, screenshots, OCR | 10.7 MB | [Clip.exe](https://github.com/Desarrh/clip/releases/latest/download/Clip.exe) |
+| <img src="docs/img/icon-bilan.png" width="32"> | [**Recap**](docs/bilan.md) | Your week on one page: sport, gaming, dev | 8.3 MB | [Recap.exe](https://github.com/Desarrh/recap/releases/latest/download/Recap.exe) |
+| <img src="docs/img/icon-taches.png" width="32"> | [**Tasks**](docs/taches.md) | To-do list with natural input and pomodoro | 10.4 MB | [Tasks.exe](https://github.com/Desarrh/tasks/releases/latest/download/Tasks.exe) |
+| <img src="docs/img/icon-vigie.png" width="32"> | [**Lookout**](docs/vigie.md) | Task manager that hunts wasted RAM | 11.6 MB | [Lookout.exe](https://github.com/Desarrh/lookout/releases/latest/download/Lookout.exe) |
+| <img src="docs/img/icon-lecteur.png" width="32"> | [**Viewer**](docs/lecteur.md) | Opens and converts images, audio, video, PDF, Word, text | 17.2 MB | [Viewer.exe](https://github.com/Desarrh/viewer/releases/latest/download/Viewer.exe) |
 | <img src="docs/img/icon-ultimate.png" width="32"> | [**Ultimate**](docs/ultimate.md) | One library for all your PC games | 9.3 MB | [Ultimate-setup.exe](https://github.com/Desarrh/ultimate/releases/latest/download/Ultimate-setup.exe) · [portable](https://github.com/Desarrh/ultimate/releases/latest/download/Ultimate-portable.exe) |
 
-Exe and repo names are still the original French ones. Each app updates itself.
+Each app updates itself. Formerly Centre, Explorateur, Lanceur, Mémoire, Bilan, Tâches, Vigie and Lecteur universel.
 
 ## Install everything
 

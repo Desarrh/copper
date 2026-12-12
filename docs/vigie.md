@@ -1,8 +1,8 @@
 # <img src="img/icon-vigie.png" width="64"> Lookout
 
-A lightweight Windows task manager with a built-in hunter for forgotten processes that hold RAM. The exe and the repository are still called Vigie (`Vigie.exe`).
+A lightweight Windows task manager with a built-in hunter for forgotten processes that hold RAM.
 
-**[Download Vigie.exe](https://github.com/Desarrh/vigie/releases/latest/download/Vigie.exe)** | [Repository](https://github.com/Desarrh/vigie)
+**[Download Lookout.exe](https://github.com/Desarrh/lookout/releases/latest/download/Lookout.exe)** | [Repository](https://github.com/Desarrh/lookout)
 
 ## Features
 

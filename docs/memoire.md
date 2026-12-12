@@ -1,8 +1,8 @@
 # <img src="img/icon-memoire.png" width="64"> Clip
 
-Clipboard history and screenshot tool for Windows: keeps what you copy for months, searches it (including text inside images) and drags any entry back into another app. Single portable exe, no admin rights, everything stays on your PC. (The exe and the repository are still called `Memoire.exe` / `memoire`.)
+Clipboard history and screenshot tool for Windows: keeps what you copy for months, searches it (including text inside images) and drags any entry back into another app. Single portable exe, no admin rights, everything stays on your PC.
 
-**[Download Memoire.exe](https://github.com/Desarrh/memoire/releases/latest/download/Memoire.exe)** | [Repository](https://github.com/Desarrh/memoire)
+**[Download Clip.exe](https://github.com/Desarrh/clip/releases/latest/download/Clip.exe)** | [Repository](https://github.com/Desarrh/clip)
 
 ## Features
 

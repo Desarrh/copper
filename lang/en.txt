@@ -40,3 +40,4 @@ empreinte SHA-256 différente : fichier corrompu ou modifié = SHA-256 mismatch:
 le fichier téléchargé n'est pas un exe Windows = the downloaded file is not a Windows exe
 impossible de remplacer l'exe : {e} = cannot replace the exe: {e}
 impossible d'installer : {e} = cannot install: {e}
+fermez {a} puis relancez l'installation = close {a}, then run the installer again

@@ -1,8 +1,8 @@
 # <img src="img/icon-lanceur.png" width="64"> Launcher
 
-Keyboard launcher bar for Windows: press Alt+Space, type two letters, press Enter. (The exe and repo are still called `Lanceur.exe` / `lanceur`.)
+Keyboard launcher bar for Windows: press Alt+Space, type two letters, press Enter.
 
-[Download Lanceur.exe](https://github.com/Desarrh/lanceur/releases/latest/download/Lanceur.exe) · [Repository](https://github.com/Desarrh/lanceur)
+[Download Launcher.exe](https://github.com/Desarrh/launcher/releases/latest/download/Launcher.exe) · [Repository](https://github.com/Desarrh/launcher)
 
 ## Features
 

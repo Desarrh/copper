@@ -39,6 +39,10 @@ impl Places {
     pub fn exe(&self, app: &App) -> PathBuf {
         self.root.join(app.dir).join(app.asset)
     }
+    /// Exe d'une installation d'avant le renommage (`Programs\Copper\Centre\Centre.exe`), s'il est là.
+    pub fn old_exe(&self, app: &App) -> Option<PathBuf> {
+        app.old.map(|(d, a)| self.root.join(d).join(a)).filter(|p| p.exists())
+    }
     pub fn setup(&self) -> PathBuf {
         self.root.join(setup_name())
     }
@@ -140,6 +144,7 @@ pub fn sha256_file(p: &Path) -> Option<String> {
 /// `progress` reçoit les millièmes téléchargés.
 pub fn install_app(pl: &Places, app: &App, r: &Remote, autostart: bool, progress: &AtomicU32) -> Result<(), String> {
     let dir = pl.root.join(app.dir);
+    migrate_old(pl, app)?;
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     clean_old(&dir);
     let tmp = dir.join(format!("{}.download", app.asset));
@@ -195,6 +200,28 @@ pub fn set_autostart(pl: &Places, name: &str, arg: &str, exe: &Path, on: bool) {
     }
 }
 
+/// Installation sous l'ancien nom (`Centre\Centre.exe`) : le dossier devient le nouveau, l'ancien exe
+/// est mis de côté (`.old`, supprimé à la mise à jour suivante). Un dossier qui ne se renomme pas
+/// contient une appli encore ouverte : on demande de la fermer.
+fn migrate_old(pl: &Places, app: &App) -> Result<(), String> {
+    let Some((od, oa)) = app.old else { return Ok(()) };
+    let (odir, dir) = (pl.root.join(od), pl.root.join(app.dir));
+    if !odir.is_dir() || od.eq_ignore_ascii_case(app.dir) {
+        return Ok(());
+    }
+    if !dir.exists() {
+        std::fs::rename(&odir, &dir).map_err(|_| tr!("fermez {a} puis relancez l'installation", a = app.name))?;
+    } else {
+        let _ = std::fs::remove_dir_all(&odir);
+    }
+    let old = dir.join(oa);
+    if old.exists() {
+        let to = (0..20).map(|i| dir.join(format!("{oa}.old{i}"))).find(|p| !p.exists()).ok_or("trop d'anciennes versions")?;
+        std::fs::rename(&old, &to).map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
 /// Anciennes versions laissées par une mise à jour (celles encore lancées restent).
 fn clean_old(dir: &Path) {
     for e in std::fs::read_dir(dir).into_iter().flatten().flatten() {
@@ -242,7 +269,7 @@ pub fn register(pl: &Places) -> Result<(), String> {
 }
 
 pub fn installed(pl: &Places) -> bool {
-    crate::apps::APPS.iter().any(|a| pl.exe(a).exists())
+    crate::apps::APPS.iter().any(|a| pl.exe(a).exists() || pl.old_exe(a).is_some())
 }
 
 /// Tout enlever sauf les réglages des applis (`%APPDATA%\<App>`). Renvoie ce qui n'a pas pu
@@ -257,9 +284,11 @@ pub fn uninstall(pl: &Places) -> Vec<String> {
                 reg_delete_value(&pl.run_key, name);
             }
         }
-        let dir = pl.root.join(app.dir);
-        if dir.exists() && std::fs::remove_dir_all(&dir).is_err() {
-            left.push(app.name.to_string());
+        for d in std::iter::once(app.dir).chain(app.old.map(|(d, _)| d)) {
+            let dir = pl.root.join(d);
+            if dir.exists() && std::fs::remove_dir_all(&dir).is_err() && !left.iter().any(|n| n == app.name) {
+                left.push(app.name.to_string());
+            }
         }
     }
     let _ = std::fs::remove_dir_all(&pl.menu);
@@ -403,6 +432,22 @@ mod tests {
         assert_eq!(sums_lookup(&txt, "explorateur.exe"), Some(h));
         assert_eq!(sums_lookup(&txt, "Other.zip"), Some("b".repeat(64)));
         assert_eq!(sums_lookup(&txt, "x.exe"), None);
+    }
+
+    #[test]
+    fn ancienne_installation_deplacee() {
+        let base = std::env::temp_dir().join(format!("copper-migr-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let pl = Places { root: base.join("Copper"), menu: base.join("Menu"), uninstall_key: String::new(), run_key: String::new() };
+        let app = crate::apps::APPS.iter().find(|a| a.dir == "Control").unwrap();
+        std::fs::create_dir_all(pl.root.join("Centre")).unwrap();
+        std::fs::write(pl.root.join("Centre").join("Centre.exe"), b"MZold").unwrap();
+        assert!(pl.old_exe(app).is_some() && installed(&pl));
+        migrate_old(&pl, app).unwrap();
+        assert!(!pl.root.join("Centre").exists());
+        assert!(pl.root.join("Control").join("Centre.exe.old0").exists() && !pl.root.join("Control").join("Centre.exe").exists());
+        assert!(pl.old_exe(app).is_none());
+        let _ = std::fs::remove_dir_all(&base);
     }
 
     #[test]

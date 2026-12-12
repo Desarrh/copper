@@ -78,7 +78,8 @@ pub fn status(pl: &Places, app: &App) -> Status {
     };
     let exe = pl.exe(app);
     if !exe.exists() {
-        return Status::New(r);
+        // installée sous l'ancien nom : mise à jour (et déplacement)
+        return if pl.old_exe(app).is_some() { Status::Update(r) } else { Status::New(r) };
     }
     match (&r.sha256, install::sha256_file(&exe)) {
         (Some(want), Some(got)) if *want == got => Status::UpToDate(r),

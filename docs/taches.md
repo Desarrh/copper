@@ -1,8 +1,8 @@
 # <img src="img/icon-taches.png" width="64"> Tasks
 
-A local to-do app for Windows, in the spirit of Microsoft To Do: no account, no sync, tasks kept in one JSON file. Single portable exe, no admin rights. (The exe and the repository are still called `Taches.exe` / `taches`.)
+A local to-do app for Windows, in the spirit of Microsoft To Do: no account, no sync, tasks kept in one JSON file. Single portable exe, no admin rights.
 
-**[Download Taches.exe](https://github.com/Desarrh/taches/releases/latest/download/Taches.exe)** | [Repository](https://github.com/Desarrh/taches)
+**[Download Tasks.exe](https://github.com/Desarrh/tasks/releases/latest/download/Tasks.exe)** | [Repository](https://github.com/Desarrh/tasks)
 
 ## Features
 
