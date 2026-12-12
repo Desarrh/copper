@@ -454,7 +454,7 @@ mod tests {
     fn parse_release() {
         let app = &crate::apps::APPS[0];
         let j = format!(
-            r#"{{"tag_name":"v1.2.3","assets":[{{"name":"Centre.exe","size":10,"digest":"sha256:{}","browser_download_url":"https://github.com/Desarrh/centre/releases/download/v1.2.3/Centre.exe"}}]}}"#,
+            r#"{{"tag_name":"v1.2.3","assets":[{{"name":"Control.exe","size":10,"digest":"sha256:{}","browser_download_url":"https://github.com/Desarrh/control/releases/download/v1.2.3/Control.exe"}}]}}"#,
             "c".repeat(64)
         );
         let r = parse(app, j.as_bytes()).unwrap();
