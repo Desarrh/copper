@@ -1,3 +1,5 @@
 /target
 /dist
-/demo/run
+/demo/*
+!/demo/fond.jpg
+!/demo/make_fond.py
