@@ -3,7 +3,7 @@
 //! Tout va dans `%LOCALAPPDATA%\Programs\Suite\<App>\` (sans droits admin). `SUITE_SANDBOX=<dossier>`
 //! redirige tout pour les tests : fichiers sous `<dossier>`, registre sous `HKCU\Software\SuiteSandbox`.
 
-use crate::apps::App;
+use crate::apps::{App, SUITE, SUITE_REPO, setup_name};
 use socle::tr;
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -13,25 +13,25 @@ use std::sync::atomic::{AtomicU32, Ordering};
 pub struct Places {
     pub root: PathBuf,
     pub menu: PathBuf,
-    pub uninstall_key: &'static str,
-    pub run_key: &'static str,
+    pub uninstall_key: String,
+    pub run_key: String,
 }
 
 pub fn places() -> Places {
     if let Some(sb) = std::env::var_os("SUITE_SANDBOX").map(PathBuf::from) {
         return Places {
-            root: sb.join("Programs").join("Suite"),
-            menu: sb.join("Menu").join("Suite"),
-            uninstall_key: r"Software\SuiteSandbox\Uninstall\Suite",
-            run_key: r"Software\SuiteSandbox\Run",
+            root: sb.join("Programs").join(SUITE),
+            menu: sb.join("Menu").join(SUITE),
+            uninstall_key: format!(r"Software\{SUITE}Sandbox\Uninstall\{SUITE}"),
+            run_key: format!(r"Software\{SUITE}Sandbox\Run"),
         };
     }
     let env = |k: &str| std::env::var_os(k).map(PathBuf::from).unwrap_or_default();
     Places {
-        root: env("LOCALAPPDATA").join("Programs").join("Suite"),
-        menu: env("APPDATA").join(r"Microsoft\Windows\Start Menu\Programs\Suite"),
-        uninstall_key: r"Software\Microsoft\Windows\CurrentVersion\Uninstall\Suite",
-        run_key: r"Software\Microsoft\Windows\CurrentVersion\Run",
+        root: env("LOCALAPPDATA").join("Programs").join(SUITE),
+        menu: env("APPDATA").join(r"Microsoft\Windows\Start Menu\Programs").join(SUITE),
+        uninstall_key: format!(r"Software\Microsoft\Windows\CurrentVersion\Uninstall\{SUITE}"),
+        run_key: r"Software\Microsoft\Windows\CurrentVersion\Run".into(),
     }
 }
 
@@ -40,7 +40,7 @@ impl Places {
         self.root.join(app.dir).join(app.asset)
     }
     pub fn setup(&self) -> PathBuf {
-        self.root.join("Suite-setup.exe")
+        self.root.join(setup_name())
     }
 }
 
@@ -184,9 +184,9 @@ pub fn install_app(pl: &Places, app: &App, r: &Remote, autostart: bool, progress
 /// Démarrage avec Windows : même valeur `Run` que celle qu'écrit l'appli elle-même.
 pub fn set_autostart(pl: &Places, name: &str, arg: &str, exe: &Path, on: bool) {
     if on {
-        reg_set(pl.run_key, name, &format!("\"{}\" {arg}", exe.display()));
+        reg_set(&pl.run_key, name, &format!("\"{}\" {arg}", exe.display()));
     } else {
-        reg_delete_value(pl.run_key, name);
+        reg_delete_value(&pl.run_key, name);
     }
 }
 
@@ -202,7 +202,7 @@ fn clean_old(dir: &Path) {
 
 /// Le démarrage avec Windows de cette appli est-il réglé (par Suite ou par l'appli) ?
 pub fn autostart_on(pl: &Places, app: &App) -> bool {
-    app.run.is_some_and(|(name, _)| reg_get(pl.run_key, name).is_some())
+    app.run.is_some_and(|(name, _)| reg_get(&pl.run_key, name).is_some())
 }
 
 /// Copie l'installateur dans le dossier (il sert à mettre à jour et à désinstaller) et inscrit
@@ -218,11 +218,11 @@ pub fn register(pl: &Places) -> Result<(), String> {
         }
         std::fs::copy(&me, &setup).map_err(|e| e.to_string())?;
     }
-    let _ = shortcut(&pl.menu.join("Suite.lnk"), &setup, "Installer ou mettre à jour les applis");
+    let _ = shortcut(&pl.menu.join(format!("{SUITE}.lnk")), &setup, "Installer ou mettre à jour les applis");
     let size_kb = dir_size(&pl.root) / 1024;
-    let k = pl.uninstall_key;
+    let k = pl.uninstall_key.as_str();
     let s = setup.display();
-    reg_set(k, "DisplayName", "Suite");
+    reg_set(k, "DisplayName", SUITE);
     reg_set(k, "DisplayVersion", env!("CARGO_PKG_VERSION"));
     reg_set(k, "Publisher", "Desarrh");
     reg_set(k, "DisplayIcon", &format!("{s},0"));
@@ -230,7 +230,7 @@ pub fn register(pl: &Places) -> Result<(), String> {
     reg_set(k, "UninstallString", &format!("\"{s}\" --uninstall"));
     reg_set(k, "QuietUninstallString", &format!("\"{s}\" --uninstall --quiet"));
     reg_set(k, "ModifyPath", &format!("\"{s}\""));
-    reg_set(k, "URLInfoAbout", "https://github.com/Desarrh/suite");
+    reg_set(k, "URLInfoAbout", &format!("https://github.com/Desarrh/{SUITE_REPO}"));
     reg_set_dword(k, "EstimatedSize", size_kb.min(u32::MAX as u64) as u32);
     reg_set_dword(k, "NoRepair", 1);
     Ok(())
@@ -248,8 +248,8 @@ pub fn uninstall(pl: &Places) -> Vec<String> {
     for app in crate::apps::APPS {
         if let Some((name, _)) = app.run {
             // Seulement une entrée qui pointe dans notre dossier (pas une copie portable ailleurs).
-            if reg_get(pl.run_key, name).is_some_and(|v| v.to_lowercase().contains(&root_s)) {
-                reg_delete_value(pl.run_key, name);
+            if reg_get(&pl.run_key, name).is_some_and(|v| v.to_lowercase().contains(&root_s)) {
+                reg_delete_value(&pl.run_key, name);
             }
         }
         let dir = pl.root.join(app.dir);
@@ -262,7 +262,7 @@ pub fn uninstall(pl: &Places) -> Vec<String> {
     let _ = std::fs::remove_file(pl.setup().with_extension("exe.old"));
     let _ = std::fs::remove_dir(&pl.root);
     if left.is_empty() {
-        reg_delete_tree(pl.uninstall_key);
+        reg_delete_tree(&pl.uninstall_key);
     }
     left
 }
@@ -274,7 +274,7 @@ pub fn relaunch_from_temp(pl: &Places) -> bool {
     if !me.starts_with(&pl.root) {
         return false;
     }
-    let tmp = std::env::temp_dir().join(format!("Suite-uninstall-{}.exe", std::process::id()));
+    let tmp = std::env::temp_dir().join(format!("{SUITE}-uninstall-{}.exe", std::process::id()));
     if std::fs::copy(&me, &tmp).is_err() {
         return false;
     }

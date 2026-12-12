@@ -1,6 +1,6 @@
 //! Fenêtre de l'installateur : une ligne par appli, puis Installer / Mettre à jour.
 
-use crate::apps::{APPS, App};
+use crate::apps::{APPS, App, SUITE};
 use crate::install::{self, Places, Remote};
 use egui::{Align, Color32, CornerRadius, Layout, RichText, Sense, Ui, vec2};
 use socle::theme::Palette;
@@ -149,7 +149,7 @@ pub fn run_install(sh: Arc<Mutex<Shared>>, pl: Arc<Places>, progress: Arc<Atomic
         }
         if install::installed(&pl) {
             if let Err(e) = install::register(&pl) {
-                errors.push(format!("Suite : {e}"));
+                errors.push(format!("{SUITE} : {e}"));
             }
         }
         if let Ok(mut s) = sh.lock() {
@@ -202,7 +202,7 @@ impl Ui_ {
             ui.add(egui::Image::new(&self.logo).fit_to_exact_size(vec2(40.0, 40.0)));
             ui.add_space(6.0);
             ui.vertical(|ui| {
-                ui.label(RichText::new("Suite").size(20.0).color(p.text));
+                ui.label(RichText::new(SUITE).size(20.0).color(p.text));
                 ui.label(RichText::new(tr!("Installer ou mettre à jour les applis")).size(12.5).color(p.muted));
             });
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
@@ -270,7 +270,7 @@ impl Ui_ {
                     (t.len(), t.iter().map(|(_, r)| r.size).sum::<u64>(), rows.iter().all(|r| !matches!(r.status, Status::Checking)))
                 };
                 ui.vertical(|ui| {
-                    ui.label(RichText::new(r"%LOCALAPPDATA%\Programs\Suite").size(12.0).color(p.muted).family(egui::FontFamily::Monospace));
+                    ui.label(RichText::new(format!(r"%LOCALAPPDATA%\Programs\{SUITE}")).size(12.0).color(p.muted).family(egui::FontFamily::Monospace));
                     ui.label(RichText::new(tr!("Sans droits admin · vos réglages sont gardés")).size(12.0).color(p.muted));
                 });
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
@@ -295,7 +295,7 @@ impl Ui_ {
             }
             Phase::Done(errors) => {
                 if errors.is_empty() {
-                    ui.label(RichText::new(tr!("Terminé. Les applis sont dans le menu Démarrer, dossier Suite.")).size(13.5).color(p.add));
+                    ui.label(RichText::new(tr!("Terminé. Les applis sont dans le menu Démarrer, dossier {s}.", s = SUITE)).size(13.5).color(p.add));
                 } else {
                     ui.vertical(|ui| {
                         for e in errors {
@@ -340,7 +340,7 @@ impl Ui_ {
         ui.add_space(40.0);
         ui.vertical_centered(|ui| match phase {
             Phase::Uninstalled(left) if left.is_empty() => {
-                ui.label(RichText::new(tr!("Suite est désinstallée.")).size(17.0).color(p.text));
+                ui.label(RichText::new(tr!("{s} est désinstallée.", s = SUITE)).size(17.0).color(p.text));
                 ui.label(RichText::new(tr!("Les réglages des applis sont gardés dans %APPDATA%.")).size(13.0).color(p.muted));
             }
             Phase::Uninstalled(left) => {
