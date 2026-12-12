@@ -83,7 +83,7 @@ impl ApplicationHandler<Instant> for Runner {
         let test = socle::testmode::enabled();
         let mut attrs = Window::default_attributes()
             .with_title(apps::SUITE)
-            .with_inner_size(LogicalSize::new(760.0, 770.0))
+            .with_inner_size(LogicalSize::new(760.0, 716.0))
             .with_min_inner_size(LogicalSize::new(620.0, 420.0))
             .with_window_icon(window_icon());
         if test {

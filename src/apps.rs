@@ -102,15 +102,6 @@ pub const APPS: &[App] = &[
         icon: include_bytes!("../assets/apps/lecteur.png"),
     },
     App {
-        dir: "Tube",
-        name: "Tube",
-        repo: "tube",
-        asset: "Tube.exe",
-        desc: "Client YouTube natif connecté à votre compte (Python 3 requis)",
-        run: None,
-        icon: include_bytes!("../assets/apps/tube.png"),
-    },
-    App {
         dir: "Ultimate",
         name: "Ultimate",
         repo: "ultimate",

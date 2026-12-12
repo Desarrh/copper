@@ -69,9 +69,14 @@ fn curl() -> Command {
 }
 
 fn get(url: &str) -> Result<Vec<u8>, String> {
-    let out = curl().args(["--max-time", "20", "-H", "Accept: application/vnd.github+json", "--", url]).output().map_err(|e| tr!("curl introuvable : {e}", e = e))?;
+    let mut c = curl();
+    // API GitHub sans compte : 60 requêtes par heure. Un jeton facultatif lève la limite (scripts, tests).
+    if let Ok(t) = std::env::var("COPPER_GITHUB_TOKEN") {
+        c.args(["-H", &format!("Authorization: Bearer {}", t.trim())]);
+    }
+    let out = c.args(["--max-time", "20", "-H", "Accept: application/vnd.github+json", "--", url]).output().map_err(|e| tr!("curl introuvable : {e}", e = e))?;
     if !out.status.success() {
-        return Err(tr!("pas de connexion").into());
+        return Err(tr!("GitHub injoignable (connexion ou limite de requêtes)").into());
     }
     Ok(out.stdout)
 }

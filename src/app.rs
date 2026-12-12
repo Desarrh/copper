@@ -263,11 +263,11 @@ impl Ui_ {
         let p = self.pal;
         ui.horizontal(|ui| match phase {
             Phase::Choose | Phase::Working => {
-                let (n, total, ready) = {
+                let (n, total, ready, offline) = {
                     let s = self.sh.lock();
                     let rows = s.as_ref().map(|s| &s.rows[..]).unwrap_or(&[]);
                     let t = todo(rows);
-                    (t.len(), t.iter().map(|(_, r)| r.size).sum::<u64>(), rows.iter().all(|r| !matches!(r.status, Status::Checking)))
+                    (t.len(), t.iter().map(|(_, r)| r.size).sum::<u64>(), rows.iter().all(|r| !matches!(r.status, Status::Checking)), rows.iter().any(|r| matches!(r.status, Status::Error(_))))
                 };
                 ui.vertical(|ui| {
                     ui.label(RichText::new(format!(r"%LOCALAPPDATA%\Programs\{SUITE}")).size(12.0).color(p.muted).family(egui::FontFamily::Monospace));
@@ -277,6 +277,8 @@ impl Ui_ {
                     let busy = *phase == Phase::Working;
                     let label = if busy {
                         tr!("Installation…").to_string()
+                    } else if n == 0 && ready && offline {
+                        tr!("Hors ligne, réessayez plus tard").to_string()
                     } else if n == 0 && ready {
                         tr!("Tout est à jour").to_string()
                     } else {
