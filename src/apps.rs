@@ -31,7 +31,7 @@ pub struct App {
 pub const APPS: &[App] = &[
     App {
         dir: "Centre",
-        name: "Centre",
+        name: "Control",
         repo: "centre",
         asset: "Centre.exe",
         desc: "Réglages du PC en un panneau : écran, son, micro, LED, HUD",
@@ -40,7 +40,7 @@ pub const APPS: &[App] = &[
     },
     App {
         dir: "Explorateur",
-        name: "Explorateur",
+        name: "Files",
         repo: "explorateur",
         asset: "Explorateur.exe",
         desc: "Explorateur de fichiers rapide, changements visibles en direct",
@@ -49,7 +49,7 @@ pub const APPS: &[App] = &[
     },
     App {
         dir: "Lanceur",
-        name: "Lanceur",
+        name: "Launcher",
         repo: "lanceur",
         asset: "Lanceur.exe",
         desc: "Barre de lancement au clavier (Alt+Espace) : applis, fichiers, calculs",
@@ -58,7 +58,7 @@ pub const APPS: &[App] = &[
     },
     App {
         dir: "Memoire",
-        name: "Mémoire",
+        name: "Clip",
         repo: "memoire",
         asset: "Memoire.exe",
         desc: "Historique du presse-papiers sur des mois, captures d'écran, OCR",
@@ -67,7 +67,7 @@ pub const APPS: &[App] = &[
     },
     App {
         dir: "Bilan",
-        name: "Bilan",
+        name: "Recap",
         repo: "bilan",
         asset: "Bilan.exe",
         desc: "Bilan de la semaine : sport, jeu, dev, en une page",
@@ -76,7 +76,7 @@ pub const APPS: &[App] = &[
     },
     App {
         dir: "Taches",
-        name: "Tâches",
+        name: "Tasks",
         repo: "taches",
         asset: "Taches.exe",
         desc: "Liste de tâches locale, saisie naturelle, pomodoro",
@@ -85,7 +85,7 @@ pub const APPS: &[App] = &[
     },
     App {
         dir: "Vigie",
-        name: "Vigie",
+        name: "Lookout",
         repo: "vigie",
         asset: "Vigie.exe",
         desc: "Gestionnaire des tâches léger avec chasseur de RAM fantôme",
@@ -94,7 +94,7 @@ pub const APPS: &[App] = &[
     },
     App {
         dir: "Lecteur",
-        name: "Lecteur universel",
+        name: "Viewer",
         repo: "lecteur-universel",
         asset: "lecteur-universel.exe",
         desc: "Ouvre et convertit images, audio, vidéo, PDF, Word, texte",
