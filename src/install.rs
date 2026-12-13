@@ -291,7 +291,12 @@ pub fn uninstall(pl: &Places) -> Vec<String> {
             }
         }
     }
-    let _ = std::fs::remove_dir_all(&pl.menu);
+    // seulement nos raccourcis : une appli que Copper ne gère plus (Recap) garde le sien
+    for a in crate::apps::APPS {
+        let _ = std::fs::remove_file(pl.menu.join(format!("{}.lnk", a.name)));
+    }
+    let _ = std::fs::remove_file(pl.menu.join(format!("{SUITE}.lnk")));
+    let _ = std::fs::remove_dir(&pl.menu);
     let _ = std::fs::remove_file(pl.setup());
     let _ = std::fs::remove_file(pl.setup().with_extension("exe.old"));
     let _ = std::fs::remove_dir(&pl.root);

@@ -4,7 +4,6 @@ Réglages du PC en un panneau : écran, son, micro, LED, HUD = PC settings in on
 Explorateur de fichiers rapide, changements visibles en direct = Fast file explorer, changes show up live
 Barre de lancement au clavier (Alt+Espace) : applis, fichiers, calculs = Keyboard launcher (Alt+Space): apps, files, maths
 Historique du presse-papiers sur des mois, captures d'écran, OCR = Months of clipboard history, screenshots, OCR
-Bilan de la semaine : sport, jeu, dev, en une page = Your week on one page: sport, gaming, dev
 Liste de tâches locale, saisie naturelle, pomodoro = Local to-do list, natural input, pomodoro
 Gestionnaire des tâches léger avec chasseur de RAM fantôme = Light task manager with a ghost-RAM hunter
 Ouvre et convertit images, audio, vidéo, PDF, Word, texte = Opens and converts images, audio, video, PDF, Word, text

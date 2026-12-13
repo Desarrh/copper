@@ -73,16 +73,6 @@ pub const APPS: &[App] = &[
         icon: include_bytes!("../assets/apps/memoire.png"),
     },
     App {
-        dir: "Recap",
-        name: "Recap",
-        repo: "recap",
-        asset: "Recap.exe",
-        desc: "Bilan de la semaine : sport, jeu, dev, en une page",
-        run: None,
-        old: Some(("Bilan", "Bilan.exe")),
-        icon: include_bytes!("../assets/apps/bilan.png"),
-    },
-    App {
         dir: "Tasks",
         name: "Tasks",
         repo: "tasks",
