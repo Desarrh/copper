@@ -7,6 +7,8 @@
 
 <p align="center"><a href="https://github.com/Desarrh/copper/releases/latest/download/Copper-setup.exe"><b>⬇ Download Copper-setup.exe</b></a> · Windows 10/11 x64 · 4 MB</p>
 
+<p align="center"><img src="docs/img/hero.gif" width="800" alt="Files filtering 10,000 files, Launcher opening an app, Clip finding an old copy"></p>
+
 Small native Windows apps in Rust. One portable `.exe` each, no admin rights, ~0 % CPU when idle, data stays local. French and English UI.
 
 ## The apps
