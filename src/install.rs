@@ -5,7 +5,7 @@
 
 use crate::apps::{App, SUITE, SUITE_REPO, setup_name};
 use socle::tr;
-use crate::distant::Remote;
+use crate::distant::{Echec, Remote};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::atomic::AtomicU32;
@@ -66,7 +66,7 @@ pub fn sha256_file(p: &Path) -> Option<String> {
 
 /// Première installation d'une appli : télécharge, met en place, crée le raccourci et règle le
 /// démarrage avec Windows. Une appli déjà là passe par [`crate::maj::mettre_a_jour`].
-pub fn install_app(pl: &Places, app: &App, r: &Remote, autostart: bool, progress: &AtomicU32) -> Result<(), String> {
+pub fn install_app(pl: &Places, app: &App, r: &Remote, autostart: bool, progress: &AtomicU32) -> Result<(), Echec> {
     let dest = pl.exe(app);
     std::fs::create_dir_all(pl.root.join(app.dir)).map_err(|e| e.to_string())?;
     let _verrou = crate::contrat::verrou(&dest).ok_or_else(|| tr!("une autre mise à jour est en cours").to_string())?;

@@ -1,9 +1,12 @@
 //! `--update-all` et `--check` de bout en bout, dans un dossier à part avec de fausses applis et de
-//! fausses releases : `cargo test --release --features fausse`. Rien ne touche la vraie installation.
+//! faux GitHub sur ce PC : `cargo test --release --features fausse`. Rien ne touche la vraie installation.
 
 use serde_json::{Value, json};
+use std::collections::HashMap;
+use std::io::{BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 const COPPER: &str = env!("CARGO_BIN_EXE_copper");
@@ -25,8 +28,111 @@ fn sha(b: &[u8]) -> String {
     Sha256::digest(b).iter().map(|b| format!("{b:02x}")).collect()
 }
 
+/// Où la version publiée donne son empreinte.
+#[derive(Clone, Copy, PartialEq)]
+enum Sommes {
+    Normal,
+    /// `SHA256SUMS.txt` (Ultimate).
+    Txt,
+    Absent,
+    /// Présent, mais ne cite pas l'exe.
+    Muet,
+    Faux,
+}
+
+#[derive(Clone)]
+struct Depot {
+    tag: String,
+    asset: String,
+    octets: Vec<u8>,
+    sommes: Sommes,
+    /// L'API connaît l'empreinte.
+    api: bool,
+    taille_connue: bool,
+}
+
+/// Réponse servie à la place de la vraie, aux adresses qui contiennent ce texte.
+type Refus = Option<(&'static str, &'static str)>;
+
+/// Faux github.com, et son API sous `/api`.
+#[derive(Default)]
+struct Site {
+    depots: HashMap<String, Depot>,
+    refus: Refus,
+    /// S'arrête à 43 % (capture).
+    lent: bool,
+    vues: Vec<String>,
+}
+
+fn servir(site: Arc<Mutex<Site>>) -> String {
+    let ecoute = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let base = format!("http://{}", ecoute.local_addr().unwrap());
+    let ici = base.clone();
+    std::thread::spawn(move || {
+        for c in ecoute.incoming().flatten() {
+            let (site, ici) = (site.clone(), ici.clone());
+            std::thread::spawn(move || repondre(c, &site, &ici));
+        }
+    });
+    base
+}
+
+fn repondre(mut c: std::net::TcpStream, site: &Mutex<Site>, ici: &str) -> Option<()> {
+    let mut lignes = BufReader::new(c.try_clone().ok()?).lines().map_while(Result::ok);
+    let demande = lignes.next()?;
+    let _ = lignes.take_while(|l| !l.is_empty()).count();
+    let mut mots = demande.split(' ');
+    let (tete, chemin) = (mots.next()? == "HEAD", mots.next()?.to_string());
+    let (depot, refus, lent) = {
+        let mut s = site.lock().unwrap();
+        s.vues.push(chemin.clone());
+        let nom = chemin.trim_start_matches("/api/repos").split('/').nth(2)?.to_string();
+        (s.depots.get(&nom).cloned(), s.refus.filter(|r| chemin.contains(r.0)), s.lent)
+    };
+    // dépôt inconnu : connexion coupée, comme hors ligne
+    let d = depot?;
+    let (statut, entetes, corps) = if let Some((_, r)) = refus {
+        (r.to_string(), String::new(), b"API rate limit exceeded for 203.0.113.7".to_vec())
+    } else if chemin.ends_with("/releases/latest") {
+        let vers = chemin.replace("/latest", &format!("/tag/{}", d.tag));
+        ("302 Found".into(), format!("Location: {ici}{vers}\r\n"), Vec::new())
+    } else if chemin.contains("/releases/tag/") {
+        ("200 OK".into(), String::new(), b"page".to_vec())
+    } else if chemin.starts_with("/api/") {
+        let digest = if d.api { json!(format!("sha256:{}", sha(&d.octets))) } else { Value::Null };
+        let nom = chemin.split('/').nth(4)?;
+        let url = format!("{ici}/Desarrh/{nom}/releases/download/{}/{}", d.tag, d.asset);
+        let j = json!({ "tag_name": d.tag, "assets": [{ "name": d.asset, "size": d.octets.len(), "digest": digest, "browser_download_url": url }] });
+        ("200 OK".into(), String::new(), j.to_string().into_bytes())
+    } else if chemin.ends_with(&format!("/download/{}/{}", d.tag, d.asset)) {
+        ("200 OK".into(), String::new(), d.octets.clone())
+    } else {
+        let txt = chemin.ends_with("/SHA256SUMS.txt");
+        match d.sommes {
+            Sommes::Normal if !txt => ("200 OK".into(), String::new(), format!("{}  autre.zip\n{}  {}\n", "0".repeat(64), sha(&d.octets), d.asset).into_bytes()),
+            Sommes::Txt if txt => ("200 OK".into(), String::new(), format!("{} *{}\r\n", sha(&d.octets), d.asset).into_bytes()),
+            Sommes::Faux if !txt => ("200 OK".into(), String::new(), format!("{}  {}\n", "0".repeat(64), d.asset).into_bytes()),
+            Sommes::Muet if !txt => ("200 OK".into(), String::new(), format!("{}  autre.zip\n", "0".repeat(64)).into_bytes()),
+            _ => ("404 Not Found".into(), String::new(), b"Not Found".to_vec()),
+        }
+    };
+    let taille = if d.taille_connue || corps.len() < 5000 { format!("Content-Length: {}\r\n", corps.len()) } else { String::new() };
+    write!(c, "HTTP/1.1 {statut}\r\n{entetes}{taille}Connection: close\r\n\r\n").ok()?;
+    if !tete {
+        let pause = if lent && corps.len() > 5000 { corps.len() * 43 / 100 } else { 0 };
+        c.write_all(&corps[..pause]).ok()?;
+        if pause > 0 {
+            std::thread::sleep(Duration::from_secs(3));
+        }
+        c.write_all(&corps[pause..]).ok()?;
+    }
+    Some(())
+}
+
 struct Banc {
     d: PathBuf,
+    site: Arc<Mutex<Site>>,
+    web: String,
     enfants: Vec<Child>,
 }
 
@@ -41,9 +147,10 @@ impl Drop for Banc {
 impl Banc {
     fn new(nom: &str) -> Banc {
         let d = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("{nom}-{}", std::process::id()));
-        std::fs::create_dir_all(d.join("source")).unwrap();
         std::fs::create_dir_all(d.join(r"Programs\Copper")).unwrap();
-        let b = Banc { d, enfants: Vec::new() };
+        let site = Arc::new(Mutex::new(Site::default()));
+        let web = servir(site.clone());
+        let b = Banc { d, site, web, enfants: Vec::new() };
         b.publier("copper", "Copper-setup.exe", 0, b"MZ");
         b
     }
@@ -59,10 +166,21 @@ impl Banc {
         std::fs::write(self.exe(app).with_extension("conf"), conf).unwrap();
     }
     fn publier(&self, depot: &str, asset: &str, v: u16, octets: &[u8]) {
-        let j = json!({ "tag_name": format!("v0.{v}.0"), "assets": [{ "name": asset, "size": octets.len(), "digest": format!("sha256:{}", sha(octets)),
-            "browser_download_url": format!("https://github.com/Desarrh/{depot}/releases/download/v0.{v}.0/{asset}") }] });
-        std::fs::write(self.d.join("source").join(format!("{depot}.json")), j.to_string()).unwrap();
-        std::fs::write(self.d.join("source").join(format!("{depot}.bin")), octets).unwrap();
+        let d = Depot { tag: format!("v0.{v}.0"), asset: asset.into(), octets: octets.into(), sommes: Sommes::Normal, api: false, taille_connue: true };
+        self.site.lock().unwrap().depots.insert(depot.into(), d);
+    }
+    fn changer(&self, depot: &str, f: impl Fn(&mut Depot)) {
+        f(self.site.lock().unwrap().depots.get_mut(depot).unwrap());
+    }
+    fn retirer(&self, depot: &str) {
+        self.site.lock().unwrap().depots.remove(depot);
+    }
+    fn refuser(&self, r: Refus) {
+        self.site.lock().unwrap().refus = r;
+    }
+    /// Nombre de requêtes dont l'adresse contient `quoi`.
+    fn vues(&self, quoi: &str) -> usize {
+        self.site.lock().unwrap().vues.iter().filter(|v| v.contains(quoi)).count()
     }
     fn publier_app(&self, app: &str, v: u16) {
         self.publier(&app.to_lowercase(), &format!("{app}.exe"), v, &en_version(FAUSSE, v));
@@ -99,7 +217,7 @@ impl Banc {
             .collect()
     }
     fn copper_de(&self, exe: &Path, args: &[&str]) -> (i32, Value) {
-        let o = Command::new(exe).args(args).env("COPPER_SANDBOX", &self.d).env("COPPER_SOURCE", self.d.join("source")).stderr(Stdio::inherit()).output().unwrap();
+        let o = Command::new(exe).args(args).env("COPPER_SANDBOX", &self.d).env("COPPER_SOURCE", &self.web).stderr(Stdio::inherit()).output().unwrap();
         (o.status.code().unwrap(), serde_json::from_slice(&o.stdout).unwrap_or(Value::Null))
     }
     fn copper(&self, args: &[&str]) -> (i32, Value) {
@@ -135,8 +253,9 @@ fn chacune_selon_son_etat() {
     std::fs::create_dir_all(ultimate.parent().unwrap()).unwrap();
     std::fs::write(&ultimate, en_version(FAUSSE, 2)).unwrap();
     b.publier("ultimate", "Ultimate-portable.exe", 3, &en_version(FAUSSE, 3));
+    b.changer("ultimate", |d| d.sommes = Sommes::Txt);
     // le téléchargement de Viewer ne correspond pas à l'empreinte
-    std::fs::write(b.d.join(r"source\viewer.bin"), b"MZ abime").unwrap();
+    b.changer("viewer", |d| d.sommes = Sommes::Faux);
 
     let files = b.lancer("Files", &["D:\\dossier"]);
     b.lancer("Files", &["--synchro"]);
@@ -174,6 +293,7 @@ fn chacune_selon_son_etat() {
     // rien ne traîne
     let restes: Vec<_> = std::fs::read_dir(b.exe("Files").parent().unwrap()).unwrap().flatten().map(|e| e.file_name()).filter(|n| !["Files.exe", "Files.conf", "Files.journal"].iter().any(|x| n == x)).collect();
     assert!(restes.is_empty(), "{restes:?}");
+    assert_eq!(b.vues("/api/"), 0, "l'API ne sert pas");
     assert!(b.setup().exists() && b.d.join(r"Menu\Copper\Copper.lnk").exists());
 }
 
@@ -203,6 +323,64 @@ fn refuse_de_se_fermer() {
     let (code, v) = b.tout();
     assert_eq!((code, &de(&v, "files")["reason"]), (3, &json!("not-closed")));
     assert!(b.vit(pid) && b.version("Files") == 2);
+}
+
+const LIMITE: &str = "429 Too Many Requests\r\nRetry-After: 700";
+
+#[test]
+fn empreinte_sans_l_api() {
+    let b = Banc::new("sommes");
+    for app in ["Files", "Clip", "Tasks", "Viewer", "Lookout"] {
+        b.en_retard(app, "");
+    }
+    b.changer("files", |d| d.taille_connue = false);
+    b.changer("clip", |d| (d.sommes, d.api) = (Sommes::Absent, true));
+    b.changer("tasks", |d| (d.sommes, d.api) = (Sommes::Muet, true));
+    b.changer("viewer", |d| (d.sommes, d.api) = (Sommes::Faux, true));
+    b.changer("lookout", |d| d.sommes = Sommes::Absent);
+    let (code, v) = b.tout();
+    for (id, r) in [("files", "updated"), ("clip", "updated"), ("tasks", "updated"), ("viewer", "failed"), ("lookout", "failed")] {
+        assert_eq!(de(&v, id)["result"], r, "{id} {v:#}");
+    }
+    assert_eq!((code, b.version("Viewer"), b.version("Lookout")), (1, 2, 2), "sans la bonne empreinte, rien n'est installé");
+    assert_eq!((b.vues("/api/repos/Desarrh/files"), b.vues("/api/repos/Desarrh/viewer"), b.vues("/api/repos/Desarrh/clip")), (0, 0, 1), "l'API en secours seulement");
+}
+
+#[test]
+fn limite_expliquee() {
+    let b = Banc::new("limite");
+    b.en_retard("Files", "");
+    let texte = |args: &[&str]| {
+        let o = Command::new(COPPER).args(args).env("COPPER_SANDBOX", &b.d).env("COPPER_SOURCE", &b.web).output().unwrap();
+        String::from_utf8(o.stdout).unwrap()
+    };
+    let attendu = "GitHub limite les recherches, réessayez dans 12 min";
+    // dès la recherche de version
+    b.refuser(Some(("/releases/latest", LIMITE)));
+    let (code, v) = b.copper(&["--check", "--json"]);
+    assert_eq!(code, 2);
+    let mut cles: Vec<_> = v.as_object().unwrap().keys().cloned().collect();
+    cles.sort();
+    assert_eq!(cles, ["apps", "checked_at", "copper", "schema", "stale", "updates"], "format inchangé");
+    assert_eq!(de(&v, "files").as_object().unwrap().len(), 5);
+    let t = texte(&["--check"]);
+    assert!(t.contains(attendu) && t.contains("/Desarrh/") && t.contains("/releases/latest") && !t.contains("203.0.113.7"), "{t}");
+    assert!(texte(&["--check", "--lang", "en"]).contains("GitHub is limiting update checks, try again in 12 min"));
+    let (code, v) = b.tout();
+    assert_eq!((code, de(&v, "files")["reason"].as_str()), (2, Some(attendu)));
+    // à l'empreinte, au secours de l'API, au téléchargement
+    for (ou, refus) in [("/SHA256SUMS", LIMITE), ("/api/", "403 Forbidden\r\nx-ratelimit-remaining: 0\r\nretry-after: 700"), ("/Files.exe", LIMITE)] {
+        b.changer("files", |d| d.sommes = if ou == "/api/" { Sommes::Absent } else { Sommes::Normal });
+        b.refuser(Some((ou, refus)));
+        let (code, v) = b.tout();
+        assert_eq!((code, de(&v, "files")["reason"].as_str(), b.version("Files")), (1, Some(attendu), 2), "{ou}");
+    }
+    // un refus sans limite n'en est pas une, et le message de GitHub ne sort jamais
+    b.refuser(Some(("/Files.exe", "403 Forbidden")));
+    assert!(!b.tout().1.to_string().contains("203.0.113.7"));
+    b.refuser(None);
+    b.changer("files", |d| d.sommes = Sommes::Normal);
+    assert_eq!((b.tout().0, b.version("Files")), (0, 3));
 }
 
 #[test]
@@ -252,7 +430,7 @@ fn verification_en_cache() {
     assert_eq!(b.copper(&["--check", "--json"]).0, 5, "rien d'installé");
     assert_eq!(b.tout().0, 5);
     b.installer("Files", 2, "");
-    std::fs::remove_file(b.d.join(r"source\copper.json")).unwrap();
+    b.retirer("copper");
     assert_eq!(b.copper(&["--check", "--json"]).0, 2, "hors ligne, rien en cache");
     assert_eq!(b.tout().0, 2);
     b.publier_app("Files", 3);
@@ -261,7 +439,7 @@ fn verification_en_cache() {
     b.publier_app("Files", 4);
     assert_eq!(de(&b.copper(&["--check", "--json"]).1, "files")["available"], "0.3.0", "réponse gardée");
     assert_eq!(de(&b.copper(&["--check", "--json", "--refresh"]).1, "files")["available"], "0.4.0");
-    std::fs::remove_file(b.d.join(r"source\files.json")).unwrap();
+    b.retirer("files");
     let (code, v) = b.copper(&["--check", "--json", "--refresh"]);
     assert_eq!((code, &v["stale"]), (10, &json!(true)));
 }
@@ -274,7 +452,7 @@ fn copper_ouvert_a_la_main() {
     std::fs::write(b.setup(), en_version(COPPER, 1)).unwrap();
     b.publier("copper", "Copper-setup.exe", 901, &en_version(COPPER, 901));
     let png = b.d.join("fenetre.png");
-    let st = Command::new(b.setup()).env("COPPER_SANDBOX", &b.d).env("COPPER_SOURCE", b.d.join("source")).env("SOCLE_TEST", "1").env("COPPER_CAPTURE", &png).status().unwrap();
+    let st = Command::new(b.setup()).env("COPPER_SANDBOX", &b.d).env("COPPER_SOURCE", &b.web).env("SOCLE_TEST", "1").env("COPPER_CAPTURE", &png).status().unwrap();
     assert!(st.success());
     // le nouveau Copper ouvre la fenêtre à la place de l'ancien
     let fin = Instant::now() + Duration::from_secs(20);
@@ -313,7 +491,7 @@ fn captures() {
     let sortie = Path::new(env!("CARGO_MANIFEST_DIR")).join(r"demo\run\maj");
     std::fs::create_dir_all(&sortie).unwrap();
     for langue in ["fr", "en"] {
-        for cas in ["bilan", "ok", "cours", "rien"] {
+        for cas in ["bilan", "ok", "cours", "rien", "limite"] {
             let mut b = Banc::new(&format!("cap-{langue}-{cas}"));
             for (app, v) in [("Control", 13), ("Files", 16), ("Launcher", 11), ("Clip", 11), ("Tasks", 9), ("Lookout", 7), ("Viewer", 12)] {
                 let retard = match cas {
@@ -328,16 +506,26 @@ fn captures() {
                 b.lancer("Viewer", &[]);
                 std::fs::write(b.exe("Lookout").with_extension("conf"), "").unwrap();
                 b.lancer("Lookout", &[]);
-                std::fs::write(b.d.join(r"source\launcher.bin"), b"MZ").unwrap();
+                b.changer("launcher", |d| d.sommes = Sommes::Faux);
+            }
+            if cas == "limite" {
+                b.refuser(Some(("/Desarrh/", LIMITE)));
             }
             let png = sortie.join(format!("{cas}-{langue}.png"));
             let mut c = Command::new(COPPER);
-            c.args(["--update-all", "--lang", langue]).env("COPPER_SANDBOX", &b.d).env("COPPER_SOURCE", b.d.join("source")).env("SOCLE_TEST", "1").env("COPPER_CAPTURE", &png);
+            c.args(["--update-all", "--lang", langue]).env("COPPER_SANDBOX", &b.d).env("COPPER_SOURCE", &b.web).env("SOCLE_TEST", "1").env("COPPER_CAPTURE", &png);
             if cas == "cours" {
+                b.site.lock().unwrap().lent = true;
                 c.env("COPPER_ETAPE", "1");
             }
             c.status().unwrap();
             assert!(png.exists());
+            if cas == "limite" {
+                let png = sortie.join(format!("liste-{langue}.png"));
+                let env = [("COPPER_SANDBOX", b.d.as_os_str()), ("COPPER_SOURCE", b.web.as_ref()), ("SOCLE_TEST", "1".as_ref()), ("COPPER_CAPTURE", png.as_os_str())];
+                Command::new(COPPER).args(["--lang", langue]).envs(env).status().unwrap();
+                assert!(png.exists());
+            }
         }
     }
 }

@@ -7,7 +7,7 @@
 
 use crate::apps::{APPS, App, COPPER};
 use crate::contrat::{a_cote, verrou};
-use crate::distant::{self, Cache, Derniere, Remote};
+use crate::distant::{self, Cache, Derniere, Echec, Remote};
 use crate::install::{self, Places};
 use crate::win::{self, Processus, Vue};
 use serde_json::{Value, json};
@@ -58,7 +58,7 @@ pub enum Etat {
     /// En place, servira à la prochaine ouverture de l'appli.
     Prete,
     Reportee(Raison),
-    Echec(String),
+    Echec(Echec),
 }
 
 impl Etat {
@@ -70,7 +70,9 @@ impl Etat {
             Etat::Reportee(Raison::PasFermee) => tr!("l'appli ne s'est pas fermée").into(),
             Etat::Reportee(Raison::Verrou) => tr!("une autre mise à jour est en cours").into(),
             Etat::Reportee(Raison::Refusee) => tr!("cette version ne démarrait pas, on attend la suivante").into(),
-            Etat::Echec(e) => tr!("ancienne version gardée : {e}", e = e),
+            // rien n'a été essayé : le message suffit
+            Etat::Echec(e) if e.page.is_some() => e.texte.clone(),
+            Etat::Echec(e) => tr!("ancienne version gardée : {e}", e = e.texte),
             _ => return None,
         })
     }
@@ -154,22 +156,21 @@ pub fn tout(pl: &Places, sh: &Mutex<Suivi>, progress: &AtomicU32, apres_maj: boo
     }
 
     // 2. dernières versions, toutes à la fois
-    let dernieres: Vec<Result<Derniere, String>> = std::thread::scope(|s| {
+    let dernieres: Vec<Result<Derniere, Echec>> = std::thread::scope(|s| {
         let fils: Vec<_> = apps.iter().map(|a| s.spawn(|| cache.derniere(a, Duration::ZERO))).collect();
         fils.into_iter().map(|f| f.join().unwrap_or_else(|_| Err("?".into()))).collect()
     });
-    let hors_ligne = dernieres.iter().all(|d| d.as_ref().map_or(true, |d| d.perimee));
+    let hors_ligne = dernieres.iter().all(|d| d.as_ref().map_or(true, |d| d.perimee.is_some()));
 
     // 3. les applis
     for (i, (app, d)) in apps.iter().zip(&dernieres).enumerate() {
         let i = i + 1;
         let etat = match d {
-            Ok(d) if !d.perimee => {
+            Err(e) | Ok(Derniere { perimee: Some(e), .. }) => Etat::Echec(e.clone()),
+            Ok(d) => {
                 poser(i, &|l| l.vers = Some(d.tag.trim_start_matches('v').to_string()));
                 mettre_a_jour(pl, app, &d.tag, &|| cache.release(app, &d.tag), false, progress, &|e| poser(i, &|l| l.etat = e.clone()))
             }
-            Err(e) if !hors_ligne => Etat::Echec(e.clone()),
-            _ => Etat::Echec(tr!("GitHub injoignable (connexion ou limite de requêtes)").into()),
         };
         poser(i, &|l| l.etat = etat.clone());
     }
@@ -209,7 +210,7 @@ pub fn soi(pl: &Places) -> bool {
 }
 
 /// Met à jour Copper installé. Vrai : il vient d'être remplacé, le relancer.
-fn copper(pl: &Places, cache: &Cache, progress: &AtomicU32, etape: &dyn Fn(Etat)) -> Result<bool, String> {
+fn copper(pl: &Places, cache: &Cache, progress: &AtomicU32, etape: &dyn Fn(Etat)) -> Result<bool, Echec> {
     let setup = pl.setup();
     let moi = distant::version(env!("CARGO_PKG_VERSION"));
     // lancé d'ailleurs (Téléchargements) : c'est cette version qu'on installe si elle est plus récente
@@ -217,7 +218,7 @@ fn copper(pl: &Places, cache: &Cache, progress: &AtomicU32, etape: &dyn Fn(Etat)
         install::register(pl)?;
     }
     let d = cache.derniere(&COPPER, Duration::ZERO)?;
-    if d.perimee || !plus_recente(&d.tag, win::version(&setup)) || refusee(&setup, &d.tag) {
+    if d.perimee.is_some() || !plus_recente(&d.tag, win::version(&setup)) || refusee(&setup, &d.tag) {
         return Ok(false);
     }
     etape(Etat::Telechargement);
@@ -238,15 +239,15 @@ fn copper(pl: &Places, cache: &Cache, progress: &AtomicU32, etape: &dyn Fn(Etat)
         let _ = std::fs::remove_file(&setup);
         let _ = win::renommer(&ancien, &setup);
         let _ = std::fs::remove_file(&tmp);
-        return Err(e);
+        return Err(e.into());
     }
     Ok(true)
 }
 
 /// Met à jour une appli installée. `reparer` : remplace aussi un exe de même version (fichier abîmé).
-pub fn mettre_a_jour(pl: &Places, app: &App, tag: &str, release: &dyn Fn() -> Result<Remote, String>, reparer: bool, progress: &AtomicU32, etape: &dyn Fn(Etat)) -> Etat {
+pub fn mettre_a_jour(pl: &Places, app: &App, tag: &str, release: &dyn Fn() -> Result<Remote, Echec>, reparer: bool, progress: &AtomicU32, etape: &dyn Fn(Etat)) -> Etat {
     if let Err(e) = install::migrate_old(pl, app) {
-        return Etat::Echec(e);
+        return Etat::Echec(e.into());
     }
     let exe = pl.exe(app);
     let Some(_verrou) = attendre_verrou(&exe, Duration::from_secs(10)) else { return Etat::Reportee(Raison::Verrou) };
@@ -364,13 +365,13 @@ fn echanger(exe: &Path, app: &App, tag: &str, tmp: &Path, avant: Option<(u32, u3
     if exe.exists() {
         if let Err(e) = win::renommer(exe, &ancien) {
             rouvrir(exe, &a_rouvrir);
-            return Etat::Echec(tr!("impossible de remplacer l'exe : {e}", e = e));
+            return Etat::Echec(tr!("impossible de remplacer l'exe : {e}", e = e).into());
         }
     }
     if let Err(e) = win::renommer(tmp, exe) {
         let _ = win::renommer(&ancien, exe);
         rouvrir(exe, &a_rouvrir);
-        return Etat::Echec(tr!("impossible de remplacer l'exe : {e}", e = e));
+        return Etat::Echec(tr!("impossible de remplacer l'exe : {e}", e = e).into());
     }
     // le témoin d'essai d'une mise à jour faite par l'appli ne parle plus de cet exe
     let _ = std::fs::remove_file(a_cote(exe, "essai"));
@@ -419,7 +420,7 @@ pub fn bilan(s: &Suivi) -> Value {
                     Raison::Verrou => "locked",
                     Raison::Refusee => "refused",
                 })),
-                Etat::Echec(e) => ("failed", Some(e.as_str())),
+                Etat::Echec(e) => ("failed", Some(e.texte.as_str())),
                 _ => ("skipped", None),
             };
             json!({ "id": l.app.repo, "name": l.app.name, "from": l.de.map(distant::texte), "to": l.vers, "result": result, "reason": reason })
@@ -428,20 +429,23 @@ pub fn bilan(s: &Suivi) -> Value {
     json!({ "schema": 1, "code": s.code, "apps": lignes })
 }
 
-/// `--check` : versions installées (lues dans les exe) et disponibles (cache de 30 min).
-pub fn etat(pl: &Places, forcer: bool) -> (Value, i32) {
+/// `--check` : versions installées (lues dans les exe) et disponibles (cache de 30 min), code de
+/// retour, et la limite de GitHub si elle est atteinte.
+pub fn etat(pl: &Places, forcer: bool) -> (Value, i32, Option<Echec>) {
     let apps = installees(pl);
     if apps.is_empty() {
-        return (json!({ "schema": 1, "updates": 0, "checked_at": 0, "stale": false, "copper": null, "apps": [] }), RIEN);
+        return (json!({ "schema": 1, "updates": 0, "checked_at": 0, "stale": false, "copper": null, "apps": [] }), RIEN, None);
     }
     let cache = Cache::ouvrir(pl);
     let age = if forcer { Duration::ZERO } else { CACHE };
     let toutes: Vec<&App> = std::iter::once(&COPPER).chain(apps).collect();
-    let d: Vec<Option<Derniere>> = std::thread::scope(|s| {
-        let fils: Vec<_> = toutes.iter().map(|a| s.spawn(|| cache.derniere(a, age).ok())).collect();
-        fils.into_iter().map(|f| f.join().ok().flatten()).collect()
+    let r: Vec<Result<Derniere, Echec>> = std::thread::scope(|s| {
+        let fils: Vec<_> = toutes.iter().map(|a| s.spawn(|| cache.derniere(a, age))).collect();
+        fils.into_iter().map(|f| f.join().unwrap_or_else(|_| Err("?".into()))).collect()
     });
     cache.enregistrer();
+    let limite = r.iter().filter_map(|r| r.as_ref().map_or_else(Some, |d| d.perimee.as_ref())).find(|e| e.page.is_some()).cloned();
+    let d: Vec<Option<Derniere>> = r.into_iter().map(Result::ok).collect();
     let lignes: Vec<Value> = toutes
         .iter()
         .zip(&d)
@@ -467,11 +471,11 @@ pub fn etat(pl: &Places, forcer: bool) -> (Value, i32) {
         "schema": 1,
         "updates": n,
         "checked_at": vues().map(|d| d.vue).min().unwrap_or(0),
-        "stale": d.iter().any(|d| d.as_ref().is_none_or(|d| d.perimee)),
+        "stale": d.iter().any(|d| d.as_ref().is_none_or(|d| d.perimee.is_some())),
         "copper": lignes[0],
         "apps": lignes[1..],
     });
-    (v, code)
+    (v, code, limite)
 }
 
 #[cfg(test)]

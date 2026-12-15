@@ -317,12 +317,15 @@ fn main() {
     }
     let pl = Arc::new(install::places());
     if has("--check") {
-        let (v, code) = maj::etat(&pl, has("--refresh"));
+        let (v, code, limite) = maj::etat(&pl, has("--refresh"));
         if has("--json") {
             sortir(&v.to_string());
         } else {
             for l in v["apps"].as_array().into_iter().flatten() {
                 sortir(&format!("{} {} -> {}", l["name"].as_str().unwrap_or(""), l["installed"].as_str().unwrap_or("?"), l["available"].as_str().unwrap_or("?")));
+            }
+            if let Some(e) = limite {
+                sortir(&e.to_string());
             }
         }
         std::process::exit(code);

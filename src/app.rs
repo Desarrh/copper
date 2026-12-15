@@ -1,7 +1,7 @@
 //! Fenêtre de l'installateur : une ligne par appli, puis Installer / Mettre à jour.
 
 use crate::apps::{APPS, App, SUITE};
-use crate::distant::{Cache, Remote};
+use crate::distant::{Cache, Echec, Remote};
 use crate::install::{self, Places};
 use crate::maj::{self, Etat, Suivi};
 use egui::{Align, Color32, CornerRadius, Layout, RichText, Sense, Ui, vec2};
@@ -13,7 +13,7 @@ use std::sync::{Arc, Mutex};
 #[derive(Clone)]
 pub enum Status {
     Checking,
-    Error(String),
+    Error(Echec),
     New(Remote),
     Update(Remote),
     UpToDate(Remote),
@@ -155,7 +155,8 @@ pub fn run_install(sh: Arc<Mutex<Shared>>, pl: Arc<Places>, progress: Arc<Atomic
                         errors.extend(d.map(|d| format!("{} : {d}", app.name)));
                         Ok(())
                     }
-                    (_, d) => Err(d.unwrap_or_default()),
+                    (Etat::Echec(e), _) => Err(e.clone()),
+                    (_, d) => Err(d.unwrap_or_default().into()),
                 }
             } else {
                 install::install_app(&pl, app, &r, autos[i], &progress)
@@ -214,7 +215,7 @@ impl Ui_ {
         if let Some(m) = &self.maj {
             // captures : le bilan, ou l'étape demandée
             let etape = std::env::var_os("COPPER_ETAPE").is_some();
-            return m.lock().is_ok_and(|s| s.code.is_some() || (etape && s.lignes.iter().any(|l| l.etat == Etat::Telechargement)));
+            return m.lock().is_ok_and(|s| s.code.is_some() || (etape && self.progress.load(Ordering::Relaxed) > 300 && s.lignes.iter().any(|l| l.etat == Etat::Telechargement)));
         }
         self.sh.lock().map(|s| s.rows.iter().all(|r| !matches!(r.status, Status::Checking))).unwrap_or(true)
     }
@@ -247,7 +248,7 @@ impl Ui_ {
             None => tr!("Mise à jour des applis…").to_string(),
             Some(maj::RIEN) => tr!("Aucune appli installée par Copper").into(),
             Some(maj::DEJA) => tr!("Une autre mise à jour est en cours").into(),
-            Some(maj::HORS_LIGNE) => tr!("GitHub injoignable").into(),
+            Some(maj::HORS_LIGNE) if !s.lignes.iter().any(|l| matches!(&l.etat, Etat::Echec(e) if e.page.is_some())) => tr!("GitHub injoignable").into(),
             Some(maj::OK) if faites == 0 => tr!("Tout est à jour").into(),
             Some(_) if faites == 0 => tr!("Rien n'a été mis à jour").into(),
             Some(_) => tr!("{n} appli mise à jour|{n} applis mises à jour", n = faites),
@@ -295,7 +296,10 @@ impl Ui_ {
                         });
                         if let Some(d) = detail {
                             let g = socle::ui::trunc(ui, d, egui::FontId::proportional(12.0), p.muted, ui.available_width());
-                            ui.label(g).on_hover_text(d);
+                            match &l.etat {
+                                Etat::Echec(Echec { page: Some(page), .. }) => ui.hyperlink_to(g, page).on_hover_text(page),
+                                _ => ui.label(g).on_hover_text(d),
+                            };
                         }
                     });
                     let (mot, c) = match &l.etat {
@@ -364,7 +368,9 @@ impl Ui_ {
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 let (txt, col) = match &row.status {
                     Status::Checking => (tr!("vérification…").to_string(), p.muted),
+                    Status::Error(e) if e.page.is_some() => (tr!("en attente").to_string(), p.muted),
                     Status::Error(_) => (tr!("hors ligne").to_string(), p.del),
+                    Status::New(r) if r.size == 0 => (r.tag.clone(), p.text),
                     Status::New(r) => (format!("{} · {}", size_text(r.size), r.tag), p.text),
                     Status::Update(r) => (tr!("mise à jour {v}", v = r.tag), p.accent),
                     Status::UpToDate(r) => (tr!("à jour ({v})", v = r.tag), p.add),
@@ -379,9 +385,6 @@ impl Ui_ {
                     ui.add_enabled_ui(!busy, |ui| ui.checkbox(&mut row.autostart, RichText::new(tr!("Démarrer avec Windows")).size(12.0).color(p.muted)));
                 }
             });
-            if let Status::Error(e) = &row.status {
-                ui.ctx().debug_text(e.clone());
-            }
         }
     }
 
@@ -389,20 +392,25 @@ impl Ui_ {
         let p = self.pal;
         ui.horizontal(|ui| match phase {
             Phase::Choose | Phase::Working => {
-                let (n, total, ready, offline) = {
+                let (n, total, ready, offline, limite) = {
                     let s = self.sh.lock();
                     let rows = s.as_ref().map(|s| &s.rows[..]).unwrap_or(&[]);
                     let t = todo(rows);
-                    (t.len(), t.iter().map(|(_, r)| r.size).sum::<u64>(), rows.iter().all(|r| !matches!(r.status, Status::Checking)), rows.iter().any(|r| matches!(r.status, Status::Error(_))))
+                    (t.len(), t.iter().map(|(_, r)| r.size).sum::<u64>(), rows.iter().all(|r| !matches!(r.status, Status::Checking)), rows.iter().any(|r| matches!(r.status, Status::Error(_))), rows.iter().find_map(|r| matches!(&r.status, Status::Error(e) if e.page.is_some()).then(|| r.status.clone())))
                 };
                 ui.vertical(|ui| {
                     ui.label(RichText::new(format!(r"%LOCALAPPDATA%\Programs\{SUITE}")).size(12.0).color(p.muted).family(egui::FontFamily::Monospace));
-                    ui.label(RichText::new(tr!("Sans droits admin · vos réglages sont gardés")).size(12.0).color(p.muted));
+                    match &limite {
+                        Some(Status::Error(Echec { texte, page: Some(page) })) => ui.hyperlink_to(RichText::new(texte).size(12.0), page).on_hover_text(page),
+                        _ => ui.label(RichText::new(tr!("Sans droits admin · vos réglages sont gardés")).size(12.0).color(p.muted)),
+                    };
                 });
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     let busy = *phase == Phase::Working;
                     let label = if busy {
                         tr!("Installation…").to_string()
+                    } else if n == 0 && ready && limite.is_some() {
+                        tr!("Réessayez plus tard").to_string()
                     } else if n == 0 && ready && offline {
                         tr!("Hors ligne, réessayez plus tard").to_string()
                     } else if n == 0 && ready {
