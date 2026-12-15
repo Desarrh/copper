@@ -31,6 +31,9 @@ pub struct App {
     pub icon: &'static [u8],
 }
 
+/// Copper lui-même, mis à jour avant les applis.
+pub const COPPER: App = App { dir: "", name: SUITE, repo: SUITE_REPO, asset: "Copper-setup.exe", desc: "", run: None, old: None, icon: include_bytes!("../assets/icon64.png") };
+
 pub const APPS: &[App] = &[
     App {
         dir: "Control",

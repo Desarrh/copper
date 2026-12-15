@@ -1,6 +1,6 @@
 [package]
 name = "copper"
-version = "0.2.1"
+version = "0.3.0"
 edition = "2024"
 description = "Copper: installs and updates the Desarrh Windows apps"
 license = "GPL-3.0-or-later"
@@ -16,8 +16,26 @@ serde_json = "1"
 sha2 = "0.10"
 image = { version = "0.25.10", default-features = false, features = ["png"] }
 socle = { git = "https://github.com/Desarrh/socle", tag = "v0.4.0", default-features = false, features = ["ui", "testmode"] }
-windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_System_Registry"] }
+windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_Graphics_Dwm", "Win32_Graphics_Gdi", "Win32_Security", "Win32_Storage_FileSystem", "Win32_System_Diagnostics_ToolHelp", "Win32_System_LibraryLoader", "Win32_System_Registry", "Win32_System_Threading", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
 windows = { version = "0.62", features = ["Win32_System_Com", "Win32_UI_Shell"] }
+
+[[bin]]
+name = "copper"
+path = "src/main.rs"
+
+# Fausse appli des tests de mise à jour : cargo test --release --features fausse
+[features]
+fausse = []
+
+[[bin]]
+name = "fausse"
+path = "src/bin/fausse.rs"
+test = false
+required-features = ["fausse"]
+
+[[test]]
+name = "maj"
+required-features = ["fausse"]
 
 [profile.release]
 lto = "thin"

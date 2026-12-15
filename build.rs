@@ -11,6 +11,8 @@ fn main() {
             .set("OriginalFilename", "Copper-setup.exe")
             .set("CompanyName", "Desarrh")
             .set("LegalCopyright", "")
+            // lu par les applis : commandes prises en charge (contrat/copper.rs)
+            .set("CopperCli", "update-all check")
             .set_manifest(
                 r#"<assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
 <trustInfo xmlns="urn:schemas-microsoft-com:asm.v3"><security><requestedPrivileges>

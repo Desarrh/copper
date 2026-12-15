@@ -28,11 +28,13 @@ Each app updates itself. Formerly Centre, Explorateur, Lanceur, Mémoire, Tâche
 
 ## Install everything
 
-[**Copper-setup.exe**](https://github.com/Desarrh/copper/releases/latest/download/Copper-setup.exe) installs the apps you tick into `%LOCALAPPDATA%\Programs\Copper\` (no admin), checks each download's SHA-256, adds Start menu shortcuts and, optionally, Windows startup for tray apps. Run it again to update. Uninstall from *Settings › Apps*; app settings are kept.
+[**Copper-setup.exe**](https://github.com/Desarrh/copper/releases/latest/download/Copper-setup.exe) installs the apps you tick into `%LOCALAPPDATA%\Programs\Copper\` (no admin), checks each download's SHA-256, adds Start menu shortcuts and, optionally, Windows startup for tray apps. Uninstall from *Settings › Apps*; app settings are kept.
+
+**Update everything:** one click, from the button in any app. Copper updates itself, then each installed app: it closes, updates and reopens the way it was. Apps with unsaved work are left for later.
 
 <p align="center"><img src="docs/img/installer.png" width="520" alt="Installer"></p>
 
-Scripts: `Copper-setup.exe --auto` installs or updates everything; `--uninstall --quiet` removes it.
+Scripts: `--auto` installs everything, `--update-all --quiet` updates what is installed, `--check --json` lists versions, `--uninstall --quiet` removes it. App side of the contract: [copper.rs](contrat/copper.rs).
 
 ## Requirements
 

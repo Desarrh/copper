@@ -5,12 +5,20 @@
 //! - sans argument : fenêtre (une case par appli, Installer) ; relancé = mise à jour ;
 //! - `--uninstall` : désinstallation (inscrite dans « Applications installées »), `--quiet` sans fenêtre ;
 //! - `--auto` : installe ou met à jour toutes les applis, sans fenêtre ;
+//! - `--update-all [--quiet] [--json]` : met à jour les applis installées, sans un clic (`maj.rs`) ;
+//! - `--check [--json] [--refresh]` : versions installées et disponibles, sans fenêtre ;
+//! - `--lang fr|en` : langue de la fenêtre ; `--version` ;
 //! - tests : `COPPER_SANDBOX=<dossier>` (fichiers et registre à part), `COPPER_CAPTURE=<png>` avec
 //!   `SOCLE_TEST=1` (fenêtre invisible capturée puis fermée).
 
 mod app;
 mod apps;
+#[path = "../contrat/copper.rs"]
+mod contrat;
+mod distant;
 mod install;
+mod maj;
+mod win;
 
 use egui_software_backend::{BufferMutRef, ColorFieldOrder, EguiSoftwareRender};
 use std::num::NonZeroU32;
@@ -36,8 +44,11 @@ struct Runner {
     gfx: Option<Gfx>,
     ui: Option<app::Ui_>,
     start: Option<(Arc<Mutex<app::Shared>>, Arc<install::Places>)>,
+    /// Copper vient de se remplacer : le nouveau ouvre sa propre fenêtre.
+    releve: Arc<std::sync::atomic::AtomicBool>,
     frames: u32,
     next: Option<Instant>,
+    vue: Option<Vue>,
 }
 
 impl Runner {
@@ -69,7 +80,7 @@ impl Runner {
                 gfx.window.request_redraw();
             }
         }
-        if ui.quit {
+        if ui.quit || self.releve.load(std::sync::atomic::Ordering::Relaxed) {
             el.exit();
         }
     }
@@ -81,10 +92,14 @@ impl ApplicationHandler<Instant> for Runner {
             return;
         }
         let test = socle::testmode::enabled();
+        let (taille, min) = match &self.vue {
+            Some(v) => (LogicalSize::new(480.0, v.hauteur), LogicalSize::new(400.0, 160.0)),
+            None => (LogicalSize::new(760.0, 662.0), LogicalSize::new(620.0, 420.0)),
+        };
         let mut attrs = Window::default_attributes()
             .with_title(apps::SUITE)
-            .with_inner_size(LogicalSize::new(760.0, 662.0))
-            .with_min_inner_size(LogicalSize::new(620.0, 420.0))
+            .with_inner_size(taille)
+            .with_min_inner_size(min)
             .with_window_icon(window_icon());
         if test {
             attrs = attrs.with_visible(false).with_active(false);
@@ -114,8 +129,23 @@ impl ApplicationHandler<Instant> for Runner {
             return;
         };
         if let Some((sh, pl)) = self.start.take() {
-            app::check_all(&sh, &pl, &self.ctx);
-            self.ui = Some(app::Ui_::new(&self.ctx, sh, pl));
+            if self.vue.is_none() {
+                let (sh, pl, ctx, releve) = (sh.clone(), pl.clone(), self.ctx.clone(), self.releve.clone());
+                std::thread::spawn(move || {
+                    if !std::env::args().any(|a| a == maj::APRES_MAJ) && maj::soi(&pl) {
+                        releve.store(true, std::sync::atomic::Ordering::Relaxed);
+                        ctx.request_repaint();
+                    } else {
+                        app::check_all(&sh, &pl, &ctx);
+                    }
+                });
+            }
+            let mut ui = app::Ui_::new(&self.ctx, sh, pl);
+            if let Some(v) = &self.vue {
+                ui.maj = Some(v.suivi.clone());
+                ui.progress = v.progress.clone();
+            }
+            self.ui = Some(ui);
         }
         window.request_redraw();
         self.gfx = Some(Gfx { window, egui, _context: context, surface, renderer: EguiSoftwareRender::new(ColorFieldOrder::Bgra) });
@@ -174,6 +204,58 @@ fn window_icon() -> Option<winit::window::Icon> {
 
 const ANGLAIS: &str = include_str!("../lang/en.txt");
 
+/// La sortie peut être fermée (lancé d'un raccourci) : pas une erreur.
+fn sortir(s: &str) {
+    use std::io::Write;
+    let _ = writeln!(std::io::stdout(), "{s}");
+}
+
+/// Le travail tourne sur son fil et va au bout même si la fenêtre est fermée. Si Copper s'est
+/// remplacé, le nouveau prend la suite et son code de retour est rendu.
+fn tout_mettre_a_jour(pl: Arc<install::Places>, args: &[String]) -> i32 {
+    let has = |a: &str| args.iter().any(|x| x == a);
+    let sh = Arc::new(Mutex::new(maj::suivi(&pl)));
+    let progress = Arc::new(std::sync::atomic::AtomicU32::new(0));
+    let ctx = (!has("--quiet")).then(egui::Context::default);
+    let releve = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let travail = {
+        let (pl, sh, progress, ctx, releve, apres) = (pl.clone(), sh.clone(), progress.clone(), ctx.clone(), releve.clone(), has(maj::APRES_MAJ));
+        std::thread::spawn(move || {
+            let r = maj::tout(&pl, &sh, &progress, apres, &|| {
+                if let Some(c) = &ctx {
+                    c.request_repaint();
+                }
+            });
+            releve.store(r, std::sync::atomic::Ordering::Relaxed);
+            if let Some(c) = &ctx {
+                c.request_repaint();
+            }
+        })
+    };
+    if let Some(ctx) = ctx {
+        let lignes = sh.lock().map(|s| s.lignes.len()).unwrap_or(1);
+        let vue = Vue { suivi: sh.clone(), progress, hauteur: 96.0 + 44.0 * lignes as f32 };
+        fenetre(ctx, app::new_shared(&pl), pl.clone(), Some(vue), releve.clone());
+    }
+    let _ = travail.join();
+    if releve.load(std::sync::atomic::Ordering::Relaxed) {
+        let st = std::process::Command::new(pl.setup()).args(&args[1..]).arg(maj::APRES_MAJ).status();
+        return st.ok().and_then(|s| s.code()).unwrap_or(maj::ECHEC);
+    }
+    let Ok(s) = sh.lock() else { return maj::ECHEC };
+    if has("--json") {
+        sortir(&maj::bilan(&s).to_string());
+    }
+    s.code.unwrap_or(maj::ECHEC)
+}
+
+/// Fenêtre de `--update-all`.
+struct Vue {
+    suivi: Arc<Mutex<maj::Suivi>>,
+    progress: Arc<std::sync::atomic::AtomicU32>,
+    hauteur: f32,
+}
+
 /// Sans fenêtre : écrit ce qui se passe sur la sortie (redirigée par les tests).
 fn headless(pl: Arc<install::Places>, uninstall: bool) {
     use std::io::Write;
@@ -184,17 +266,22 @@ fn headless(pl: Arc<install::Places>, uninstall: bool) {
         return;
     }
     let sh = Arc::new(Mutex::new(app::new_shared(&pl)));
+    if let Ok(mut s) = sh.lock() {
+        s.rows.iter_mut().for_each(|r| r.checked = true);
+    }
+    let cache = distant::Cache::ouvrir(&pl);
     std::thread::scope(|s| {
         for (i, a) in apps::APPS.iter().enumerate() {
-            let (sh, pl) = (&sh, &pl);
+            let (sh, pl, cache) = (&sh, &pl, &cache);
             s.spawn(move || {
-                let st = app::status(pl, a);
+                let st = app::status(pl, cache, a);
                 if let Ok(mut g) = sh.lock() {
                     g.rows[i].status = st;
                 }
             });
         }
     });
+    cache.enregistrer();
     let _ = app::run_install(sh.clone(), pl, Arc::new(Default::default()), None).join();
     if let Ok(s) = sh.lock() {
         for (a, r) in apps::APPS.iter().zip(&s.rows) {
@@ -220,10 +307,29 @@ fn main() {
     if socle::testmode::enabled() {
         socle::testmode::low_priority();
     }
-    if let Ok(l) = std::env::var("COPPER_LANG") {
+    let langue = args.iter().position(|a| a == "--lang").and_then(|i| args.get(i + 1).cloned()).or_else(|| std::env::var("COPPER_LANG").ok());
+    if let Some(l) = langue.filter(|l| l == "fr" || l == "en") {
         socle::i18n::set(&l);
     }
+    if has("--version") {
+        sortir(&format!("{} {}", apps::SUITE, env!("CARGO_PKG_VERSION")));
+        return;
+    }
     let pl = Arc::new(install::places());
+    if has("--check") {
+        let (v, code) = maj::etat(&pl, has("--refresh"));
+        if has("--json") {
+            sortir(&v.to_string());
+        } else {
+            for l in v["apps"].as_array().into_iter().flatten() {
+                sortir(&format!("{} {} -> {}", l["name"].as_str().unwrap_or(""), l["installed"].as_str().unwrap_or("?"), l["available"].as_str().unwrap_or("?")));
+            }
+        }
+        std::process::exit(code);
+    }
+    if has("--update-all") {
+        std::process::exit(tout_mettre_a_jour(pl, &args));
+    }
     let uninstall = has("--uninstall");
     if uninstall && install::relaunch_from_temp(&pl) {
         return;
@@ -236,13 +342,22 @@ fn main() {
     if uninstall {
         shared.phase = app::Phase::ConfirmUninstall;
     }
+    let releve = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    fenetre(egui::Context::default(), shared, pl.clone(), None, releve.clone());
+    if releve.load(std::sync::atomic::Ordering::Relaxed) {
+        let _ = std::process::Command::new(pl.setup()).args(&args[1..]).arg(maj::APRES_MAJ).spawn();
+    }
+}
+
+fn fenetre(ctx: egui::Context, shared: app::Shared, pl: Arc<install::Places>, vue: Option<Vue>, releve: Arc<std::sync::atomic::AtomicBool>) {
     let Ok(event_loop) = EventLoop::<Instant>::with_user_event().build() else { return };
-    let ctx = egui::Context::default();
     let proxy = event_loop.create_proxy();
     ctx.set_request_repaint_callback(move |info| {
         let _ = proxy.send_event(Instant::now() + info.delay);
     });
-    let mut runner = Runner { ctx, gfx: None, ui: None, start: Some((Arc::new(Mutex::new(shared)), pl)), frames: 0, next: None };
+    let mut runner = Runner { ctx, gfx: None, ui: None, start: Some((Arc::new(Mutex::new(shared)), pl)), frames: 0, next: None, vue, releve };
+    // l'état a pu changer avant que la fenêtre n'écoute
+    runner.ctx.request_repaint();
     let _ = event_loop.run_app(&mut runner);
 }
 
