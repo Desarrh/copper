@@ -11,7 +11,7 @@
 
 <p align="center"><a href="https://github.com/Desarrh/copper/releases/latest/download/Copper-setup.exe"><b>⬇ Install everything (4 MB)</b></a> · Windows 10/11 x64</p>
 
-<p align="center"><img src="docs/img/hero.gif" width="800" alt="Files filtering 10,000 files, Launcher opening an app, Clip finding an old copy"></p>
+<p align="center"><a href="https://youtu.be/wxRDI13kxRY"><img src="https://img.youtube.com/vi/wxRDI13kxRY/maxresdefault.jpg" width="800" alt="Copper trailer: eight small apps for Windows, free"></a><br><a href="https://youtu.be/wxRDI13kxRY"><b>▶ Watch the trailer (1:51)</b></a> · <sub>wallpapers by <a href="https://www.peppercarrot.com">David Revoy</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></sub></p>
 
 | To… | App |
 |---|---|
@@ -25,6 +25,8 @@
 | Keep all your games together | <img src="docs/img/icon-ultimate.png" width="18"> [Ultimate](#ultimate) |
 
 ## The apps
+
+<p align="center"><img src="docs/img/hero.gif" width="800" alt="Files filtering 10,000 files, Launcher opening an app, Clip finding an old copy"></p>
 
 ### Files
 **The file explorer that doesn't make you wait.**
